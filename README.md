@@ -93,6 +93,25 @@ The [tutorial](docs/tutorial.md) builds that reference from a download; the pape
 <sub>The SEED human and, left to right, G1, K1, H1-2, R1, T1, X2 Ultra and A3 tracking the same clip with DTMR in MuJoCo, each with its release config.</sub>
 </div>
 
+## Reference generation and revision
+
+Install the `generate` extra to use `dtmr-generate`. It takes a JSON request
+(`--request`), a trusted Python task module (`--task`), a model name (`--model`)
+and an output directory (`--output`). The endpoint must support the Responses
+API with image input, JSON output and function calls. Set `OPENAI_API_KEY` for
+authentication and `OPENAI_BASE_URL` to select a compatible endpoint.
+
+The request specifies an `instruction`, a reference `count`, a `duration` in
+seconds and `criteria`. In `criteria.tracking`, each metric maps to an inclusive
+range. The generator passes `criteria.task` as keyword arguments to the task
+module's `judge(model, episode, **limits)`. The judge returns a dictionary with
+a boolean `success` and any measurements the model should use during revision.
+
+DTMR records each rollout and evaluates the executed motion. After a rejection,
+the model receives the previous reference and evaluation. The `--attempts`
+limit includes the initial proposal. Inspect recordings in `review.html` and
+use `dtmr-review` to approve or reject a reference that passed simulation.
+
 ## Issue Reporting
 
 Open an [issue](https://github.com/nicolejrkim/DTMR/issues) for a command that does not work as written, or for a robot, retargeter or motion format you need; we will do our best to support it.
