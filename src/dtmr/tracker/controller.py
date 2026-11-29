@@ -677,7 +677,7 @@ class Tracker(ScheduleMixin, RunLogMixin):
 
     # ----- Main loop -----
 
-    def _settle(self, exec_d, Y, rng, ref_actions_all, single_action_buf):
+    def _settle(self, exec_d, Y, rng, ref_actions_all, single_action_buf, on_step=None):
         """Unlogged pre-roll at the first reference frame (settle_steps). Returns the
         plan, which the MPC and preload variants adjust."""
         env = self.env
@@ -708,6 +708,8 @@ class Tracker(ScheduleMixin, RunLogMixin):
                             wp.array(s_act.reshape(1, 1, -1), dtype=float))
                     env.launch_ctrl(exec_d, single_action_buf, 0)
                     env.step_physics(exec_d, single_action_buf, 0)
+                    if on_step is not None:
+                        on_step(exec_d, 0.0, s_act, "settle")
                 wp.synchronize()
                 print(f"[settle] {settle} MPC settle steps at phi=0 "
                       f"({settle * self.ctrl_dt:.2f}s); plan Y pre-warmed")
@@ -732,6 +734,8 @@ class Tracker(ScheduleMixin, RunLogMixin):
                             v[:6] = 0.0
                             wp.copy(exec_d.qpos, wp.array(q.reshape(1, -1), dtype=float))
                             wp.copy(exec_d.qvel, wp.array(v.reshape(1, -1), dtype=float))
+                        if on_step is not None:
+                            on_step(exec_d, 0.0, hold[0, 0], "settle")
                     wp.synchronize()
                     if preload and ph == 0:
                         jr = np.asarray(env.joint_range, dtype=np.float32)
@@ -750,7 +754,7 @@ class Tracker(ScheduleMixin, RunLogMixin):
 
         return Y
 
-    def run(self, print_every: int = 10) -> dict:
+    def run(self, print_every: int = 10, on_step=None) -> dict:
         env = self.env
         rng = np.random.default_rng(self.args.seed)
 
@@ -758,6 +762,8 @@ class Tracker(ScheduleMixin, RunLogMixin):
         exec_d = env.make_data(nworld=1)
         env.reset_data(exec_d)
         env.broadcast_reset_state(exec_d)
+        if on_step is not None:
+            on_step(exec_d, 0.0, None, "initial")
 
         ref_actions_all = self._build_ref_actions()
         Y = self._init_Y_from_ref(ref_actions_all)
@@ -798,7 +804,7 @@ class Tracker(ScheduleMixin, RunLogMixin):
         self._build_sigma_frame_gain()
         self._init_certainty_anneal()
         self._announce_search_schedule()
-        Y = self._settle(exec_d, Y, rng, ref_actions_all, single_action_buf)
+        Y = self._settle(exec_d, Y, rng, ref_actions_all, single_action_buf, on_step)
 
         with tqdm(range(self.args.n_steps), desc="Rollout") as pbar:
             for t in pbar:
@@ -844,6 +850,8 @@ class Tracker(ScheduleMixin, RunLogMixin):
                         wp.array(action.reshape(1, 1, -1).astype(np.float32), dtype=float))
                 env.launch_ctrl(exec_d, single_action_buf, 0)
                 env.step_physics(exec_d, single_action_buf, 0)
+                if on_step is not None:
+                    on_step(exec_d, float(phi_wp_single.numpy()[0]), action, "track")
                 env.launch_cost(exec_d, dphi_wp_single, frame_idx_wp_single,
                                 frame_alpha_wp_single,
                                 single_rew, step_t=0,

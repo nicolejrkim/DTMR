@@ -32,11 +32,14 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+generate = ["openai>=2.0", "imageio-ffmpeg", "pillow"]
 viz = ["jax[cuda12]", "brax", "flask"]   # Brax HTML replay and ghost overlays; the tracker needs neither
 seed = ["pandas", "pyarrow"]             # `seed_fetch search` over the SEED metadata
 
 [project.scripts]
 dtmr = "dtmr.tracker:main"
+dtmr-generate = "dtmr.synthesis.loop:main"
+dtmr-review = "dtmr.synthesis.history:main"
 
 [project.urls]
 Documentation = "https://jaeryeongnicolekim.com/DTMR/"
